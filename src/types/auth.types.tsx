@@ -1,19 +1,27 @@
+export type Role = "admin" | "usuario";
+
 export interface User {
   id: number;
   nombre: string;
   correo: string;
-  rol: "admin" | "usuario";
+  rol: Role;
 }
 
+
 export interface AuthResponse {
-  user: User;
   token: string;
+  user: User;
 }
 
 export interface AuthContextType {
   user: User | null;
   token: string | null;
+  isAuthenticated: boolean;
+  initialized: boolean;
+
   login: (user: User, token: string) => void;
   logout: () => void;
-  isAuthenticated: boolean;
+
+  hasRole: (role: Role) => boolean;
+  hasAnyRole: (roles: Role[]) => boolean;
 }

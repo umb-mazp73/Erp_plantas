@@ -1,24 +1,46 @@
 import { Pencil, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { AuthService } from "../services/authService";
+import type { User } from "../types/auth.types";
+
+import CreateUserWizard from "../components/User/CreateUser";
+import EditUserForm from "../components/User/EditUser";
 
 const ControlAcceso = () => {
   const { user } = useAuth();
 
-  if (!user) {
-    return (
-      <div className="text-center mt-10 text-red-500 font-semibold">
-        Debes iniciar sesión para acceder.
-      </div>
-    );
-  }
+  const [usuarios, setUsuarios] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  if (user.rol !== "admin") {
-    return (
-      <div className="text-center mt-10 text-red-500 font-semibold">
-        No tienes permisos para acceder a esta sección.
-      </div>
-    );
-  }
+  const [showCreate, setShowCreate] = useState(false);
+  const [editUser, setEditUser] = useState<User | null>(null);
+
+  const fetchUsuarios = async () => {
+    try {
+      const data = await AuthService.getUsuarios();
+      setUsuarios(data);
+    } catch (error) {
+      console.error("Error cargando usuarios:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsuarios();
+  }, []);
+
+  const handleDelete = async (id: number) => {
+    if (!confirm("¿Seguro que deseas eliminar este usuario?")) return;
+
+    try {
+      await AuthService.deleteUsuario(id);
+      await fetchUsuarios();
+    } catch (error) {
+      console.error("Error eliminando usuario:", error);
+    }
+  };
 
   return (
     <div className="p-6">
@@ -32,80 +54,116 @@ const ControlAcceso = () => {
         </h1>
       </div>
 
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <p className="text-gray-500">
-            Gestiona los permisos y roles de tus empleados
-          </p>
-        </div>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+        <p className="text-gray-500">
+          Gestiona los permisos y roles de tus empleados
+        </p>
 
-        <button className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg shadow">
-          + Crear nuevo usuario
-        </button>
+        {user?.rol === "admin" && (
+          <button
+            onClick={() => setShowCreate(true)}
+            className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg shadow transition"
+          >
+            + Crear nuevo usuario
+          </button>
+        )}
       </div>
 
-      <div className="bg-white rounded-xl shadow p-6">
-        <div className="mb-4">
-          <input
-            type="text"
-            placeholder="Buscar por nombre o correo..."
-            className="w-full border border-gray-200 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-green-400"
-          />
-        </div>
+      <div className="bg-white rounded-xl shadow p-6 overflow-x-auto">
+        {loading ? (
+          <p className="text-gray-500">Cargando usuarios...</p>
+        ) : (
+          <table className="w-full text-left min-w-[600px]">
+            <thead>
+              <tr className="text-gray-500 text-sm border-b">
+                <th className="py-2">Nombre</th>
+                <th>Correo</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
 
-        <table className="w-full text-left">
-          <thead>
-            <tr className="text-gray-500 text-sm border-b">
-              <th className="py-2">Nombre</th>
-              <th>Rol</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-
-          <tbody className="text-gray-700">
-            <tr className="border-b hover:bg-gray-50">
-              <td className="py-3">
-                <div className="font-medium">
-                  {user.nombre}
-                </div>
-                <div className="text-sm text-gray-400">
-                  {user.correo}
-                </div>
-              </td>
-
-              <td>
-                <span
-                  className={`px-3 py-1 rounded-full text-sm ${user.rol === "admin"
-                      ? "bg-blue-100 text-blue-600"
-                      : "bg-gray-100 text-gray-600"
-                    }`}
+            <tbody className="text-gray-700">
+              {usuarios.map((usuario) => (
+                <tr
+                  key={usuario.id}
+                  className="border-b hover:bg-gray-50 transition"
                 >
-                  {user.rol}
-                </span>
-              </td>
+                  <td className="py-3 font-medium">
+                    {usuario.nombre}
+                  </td>
 
-              <td>
-                <span className="text-green-600 font-medium">
-                  ● Activo
-                </span>
-              </td>
+                  <td className="text-sm text-gray-500">
+                    {usuario.correo}
+                  </td>
 
-              <td className="space-x-3">
-                <button className="text-gray-400 hover:text-blue-600 transition">
-                  <Pencil size={16} />
-                </button>
+                  <td>
+                    <span
+                      className={`px-3 py-1 rounded-full text-sm ${
+                        usuario.rol === "admin"
+                          ? "bg-blue-100 text-blue-600"
+                          : "bg-gray-100 text-gray-600"
+                      }`}
+                    >
+                      {usuario.rol}
+                    </span>
+                  </td>
 
-                <button className="text-gray-400 hover:text-red-500 transition">
-                  <Trash2 size={16} />
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+                  <td>
+                    <span className="text-green-600 font-medium">
+                      ● Activo
+                    </span>
+                  </td>
+
+                  <td className="space-x-3">
+                    {user?.rol === "admin" && (
+                      <>
+                        <button
+                          onClick={() => setEditUser(usuario)}
+                          className="text-gray-400 hover:text-blue-600 transition"
+                        >
+                          <Pencil size={16} />
+                        </button>
+
+                        <button
+                          onClick={() => handleDelete(usuario.id)}
+                          className="text-gray-400 hover:text-red-500 transition"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
-      <div className="grid grid-cols-2 gap-6 mt-8">
+      {showCreate && (
+        <CreateUserWizard
+          onClose={() => setShowCreate(false)}
+          onSuccess={() => {
+            setShowCreate(false);
+            fetchUsuarios();
+          }}
+        />
+      )}
+      
+      {editUser && (
+        <EditUserForm
+          userId={editUser.id}
+          onClose={() => setEditUser(null)}
+          onSuccess={() => {
+            setEditUser(null);
+            fetchUsuarios();
+          }}
+        />
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
         <div className="bg-white p-6 rounded-xl shadow">
           <h3 className="font-semibold text-lg mb-2">Admin</h3>
           <p className="text-gray-500 text-sm">
@@ -116,7 +174,7 @@ const ControlAcceso = () => {
         <div className="bg-white p-6 rounded-xl shadow">
           <h3 className="font-semibold text-lg mb-2">Usuario</h3>
           <p className="text-gray-500 text-sm">
-            Acceso limitado al sistema.
+            Acceso limitado a inventario y facturación.
           </p>
         </div>
       </div>

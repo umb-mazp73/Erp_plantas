@@ -1,41 +1,139 @@
 import axios from "axios";
 import type { Planta } from "../types/inventario.types";
 
-/* mock */
-const inventarioMock: Planta[] = [
-  { id: "#PL-081", botanico: "Monstera deliciosa", comun: "Costilla de Adán", sku: "MON-DEL-L", stock: 10, status: "OPTIMO", price: 35 },
-  { id: "#PL-042", botanico: "Ficus lyrata", comun: "Higuera de hoja de violín", sku: "FIC-LYR-XL", stock: 8, status: "OPTIMO", price: 85 },
-  { id: "#PL-089", botanico: "Sansevieria trifasciata", comun: "Lengua de suegra", sku: "SAN-TRI-M", stock: 1, status: "AGOTADO", price: 18.5 },
-  { id: "#PL-115", botanico: "Zamioculcas zamiifolia", comun: "Planta ZZ", sku: "ZAM-ZAM-M", stock: 22, status: "MEDIO", price: 28 },
-];
-
+const API_URL = "http://127.0.0.1:8000";
 
 export const InventarioService = {
+
   getInventario: async (): Promise<Planta[]> => {
-    /* Conexión real FastAPI con Axios
     try {
-      const { data } = await axios.get<Planta[]>("http://");
+      const token = localStorage.getItem("token");
+
+      const { data } = await axios.get<Planta[]>(
+        `${API_URL}/plantas`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
       return data;
     } catch (error: any) {
-      throw new Error(error.response?.data?.detail || "Error obteniendo inventario");
+      throw new Error(
+        error.response?.data?.detail || "Error obteniendo inventario"
+      );
     }
-    */
-
-    // mock
-    return new Promise((resolve) => setTimeout(() => resolve(inventarioMock), 800));
   },
 
-  getById: async (id: string): Promise<Planta | undefined> => {
-    /*
+  getById: async (id: string): Promise<Planta> => {
     try {
-      const { data } = await axios.get<Planta>(`http://`);
+      const token = localStorage.getItem("token");
+
+      const { data } = await axios.get<Planta>(
+        `${API_URL}/plantas/${id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
       return data;
     } catch (error: any) {
-      throw new Error(error.response?.data?.detail || "Error obteniendo planta");
+      throw new Error(
+        error.response?.data?.detail || "Error obteniendo planta"
+      );
     }
-    */
+  },
 
-    //mock
-    return new Promise((resolve) => setTimeout(() => resolve(inventarioMock.find((p) => p.id === id)), 500));
+  crearPlanta: async (planta: Planta): Promise<Planta> => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const { data } = await axios.post<Planta>(
+        `${API_URL}/plantas`,
+        planta,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      return data;
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.detail || "Error creando la planta"
+      );
+    }
+  },
+
+  actualizarPlanta: async (
+    id: string,
+    planta: Planta
+  ): Promise<Planta> => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const { data } = await axios.put<Planta>(
+        `${API_URL}/plantas/${id}`,
+        planta,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      return data;
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.detail || "Error actualizando la planta"
+      );
+    }
+  },
+
+  eliminarPlanta: async (id: string): Promise<void> => {
+    try {
+      const token = localStorage.getItem("token");
+
+      await axios.delete(
+        `${API_URL}/plantas/${id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.detail || "Error eliminando la planta"
+      );
+    }
+  },
+
+  actualizarStock: async (
+    id: string,
+    stock: number
+  ): Promise<void> => {
+    try {
+      const token = localStorage.getItem("token");
+
+      await axios.patch(
+        `${API_URL}/plantas/${id}/stock`,
+        null,
+        {
+          params: { cantidad: stock },
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.detail || "Error actualizando el stock"
+      );
+    }
   },
 };

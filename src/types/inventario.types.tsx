@@ -6,6 +6,6 @@ export interface Planta {
   comun: string;
   sku: string;
   stock: number;
-  status: Status;
-  price: number;
+  estado: "disponible" | "agotado";
+  precio: number;
 }

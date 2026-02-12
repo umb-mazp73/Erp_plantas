@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { loginRequest } from "../../services/authService";
+import { AuthService } from "../../services/authService";
 import { useAuth } from "../../context/AuthContext";
 
 const LoginForm = () => {
@@ -10,16 +10,21 @@ const LoginForm = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
     try {
-      const data = await loginRequest(email, password);
-      login(data.user, data.token);
-    } catch (err: any) {
-      setError(err.message);
+      const { user, token } = await AuthService.login(email, password);
+
+      login(user, token);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Error inesperado");
+      }
     } finally {
       setLoading(false);
     }
@@ -28,7 +33,6 @@ const LoginForm = () => {
   return (
     <section className="w-full lg:w-1/2 flex items-center justify-center bg-gray-100">
       <div className="w-full max-w-md px-8">
-
         <h2 className="text-2xl font-semibold text-gray-800">
           Bienvenido de nuevo
         </h2>
@@ -38,7 +42,6 @@ const LoginForm = () => {
         </p>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-
           <div>
             <label className="block text-sm text-gray-600 mb-1">
               Correo electrónico
@@ -74,7 +77,7 @@ const LoginForm = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-green-600 text-white py-2.5 rounded-md hover:bg-green-700 transition font-medium"
+            className="w-full bg-green-600 text-white py-2.5 rounded-md hover:bg-green-700 transition font-medium disabled:opacity-60"
           >
             {loading ? "Ingresando..." : "INGRESAR AL SISTEMA"}
           </button>

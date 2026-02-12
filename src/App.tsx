@@ -6,24 +6,55 @@ import Layout from "./components/layout/Layout";
 import ControlAcceso from "./pages/ControlAcceso";
 import ControlInventario from "./pages/ControlInventario";
 import ControlFacturacion from "./pages/ControlFacturacion";
-import Dashboard from "./pages/Dashboard"
+import Dashboard from "./pages/Dashboard";
 
 const App = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   if (!isAuthenticated) {
     return <LoginPage />;
   }
 
+  const isAdmin = user?.rol === "admin";
+
   return (
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/control-acceso" element={<ControlAcceso />} />
-          <Route path="/inventario" element={<ControlInventario />} />
-          <Route path="/facturacion" element={<ControlFacturacion />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="*" element={<Navigate to="/dashboard" />} />
+
+          <Route
+            path="/dashboard"
+            element={
+              isAdmin ? <Dashboard /> : <Navigate to="/facturacion" />
+            }
+          />
+
+          <Route
+            path="/control-acceso"
+            element={
+              isAdmin ? <ControlAcceso /> : <Navigate to="/facturacion" />
+            }
+          />
+
+          <Route
+            path="/inventario"
+            element={<ControlInventario />}
+          />
+
+          <Route
+            path="/facturacion"
+            element={<ControlFacturacion />}
+          />
+
+          <Route
+            path="*"
+            element={
+              isAdmin
+                ? <Navigate to="/dashboard" />
+                : <Navigate to="/facturacion" />
+            }
+          />
+
         </Route>
       </Routes>
     </BrowserRouter>

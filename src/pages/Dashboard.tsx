@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { DollarSign, AlertTriangle, Users } from "lucide-react";
-import { InventarioService } from "../services/inventarioService";
-import type { Planta } from "../types/inventario.types";
+import { DollarSign, AlertTriangle, Package } from "lucide-react";
 import {
     BarChart,
     Bar,
@@ -13,44 +11,69 @@ import {
     Cell,
 } from "recharts";
 
+import { InventarioService } from "../services/inventarioService";
+import { AuthService } from "../services/authService";
+import type { Planta } from "../types/inventario.types";
+import type { User } from "../types/auth.types";
+
 const Dashboard: React.FC = () => {
     const [inventario, setInventario] = useState<Planta[]>([]);
+    const [usuarios, setUsuarios] = useState<User[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         const fetchData = async () => {
-            const data = await InventarioService.getInventario();
-            setInventario(data);
-            setLoading(false);
+            try {
+                const [invData, userData] = await Promise.all([
+                    InventarioService.getInventario(),
+                    AuthService.getUsuarios(),
+                ]);
+
+                setInventario(invData);
+                setUsuarios(userData);
+            } catch (err: any) {
+                console.error(err);
+                setError("Error cargando el dashboard");
+            } finally {
+                setLoading(false);
+            }
         };
+
         fetchData();
     }, []);
 
-    const totalUnidades = useMemo(() => {
-        return inventario.reduce((acc, p) => acc + Number(p.stock), 0);
-    }, [inventario]);
+    const totalUnidades = useMemo(
+        () => inventario.reduce((acc, p) => acc + p.stock, 0),
+        [inventario]
+    );
 
-    const valorInventario = useMemo(() => {
-        return inventario.reduce(
-            (acc, p) => acc + Number(p.stock) * Number(p.price),
-            0
-        );
-    }, [inventario]);
+    const valorInventario = useMemo(
+        () =>
+            inventario.reduce(
+                (acc, p) => acc + p.stock * p.precio,
+                0
+            ),
+        [inventario]
+    );
 
-    const alertas = useMemo(() => {
-        return inventario.filter((p) => p.status === "AGOTADO").length;
-    }, [inventario]);
+    const productosAgotados = useMemo(
+        () => inventario.filter((p) => p.stock === 0).length,
+        [inventario]
+    );
 
+    const usuariosPorRol = useMemo(() => {
+        const conteo: Record<string, number> = {};
 
-    const usuariosSemana = [
-        { dia: "LUN", usuarios: 12 },
-        { dia: "MAR", usuarios: 18 },
-        { dia: "MIE", usuarios: 15 },
-        { dia: "JUE", usuarios: 22 },
-        { dia: "VIE", usuarios: 10 },
-        { dia: "SAB", usuarios: 25 },
-        { dia: "DOM", usuarios: 8 },
-    ];
+        usuarios.forEach((u) => {
+            conteo[u.rol] = (conteo[u.rol] || 0) + 1;
+        });
+
+        return Object.entries(conteo).map(([rol, cantidad]) => ({
+            rol,
+            cantidad,
+        }));
+    }, [usuarios]);
 
     const stockPorEstado = useMemo(() => {
         const estados = {
@@ -61,7 +84,15 @@ const Dashboard: React.FC = () => {
         };
 
         inventario.forEach((p) => {
-            estados[p.status] += 1;
+            if (p.stock === 0) {
+                estados.AGOTADO++;
+            } else if (p.stock <= 5) {
+                estados.BAJO++;
+            } else if (p.stock <= 15) {
+                estados.MEDIO++;
+            } else {
+                estados.OPTIMO++;
+            }
         });
 
         return [
@@ -74,24 +105,31 @@ const Dashboard: React.FC = () => {
 
     const COLORS = ["#22c55e", "#eab308", "#f97316", "#ef4444"];
 
-    if (loading) return <p className="p-6">Cargando dashboard...</p>;
+
+
+    if (loading)
+        return <p className="p-6 text-gray-500">Cargando dashboard...</p>;
+
+    if (error)
+        return <p className="p-6 text-red-500">{error}</p>;
+
 
     return (
-        <div className="p-6 space-y-6 bg-gray-50 min-h-screen">
+        <div className="p-6 space-y-8 bg-gray-50 min-h-screen">
 
-            <div className="mb-6">
+            <div>
                 <p className="text-xs text-gray-400">
                     ERP / <span className="text-gray-600">Dashboard</span>
                 </p>
-                <h1 className="text-xl font-semibold mt-1">
-                    Dashboard
+                <h1 className="text-2xl font-semibold mt-1">
+                    Dashboard General
                 </h1>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
 
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <Card
-                    title="Valor Inventario"
+                    title="Valor Total Inventario"
                     value={`$${valorInventario.toLocaleString(undefined, {
                         minimumFractionDigits: 2,
                     })}`}
@@ -101,37 +139,33 @@ const Dashboard: React.FC = () => {
                 <Card
                     title="Unidades en Stock"
                     value={totalUnidades}
-                    icon={<Users className="text-blue-600" />}
+                    icon={<Package className="text-blue-600" />}
                 />
 
                 <Card
                     title="Productos Agotados"
-                    value={alertas}
+                    value={productosAgotados}
                     icon={<AlertTriangle className="text-red-500" />}
                 />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-                <div className="bg-white p-6 rounded-xl shadow-sm border">
-                    <h2 className="text-lg font-semibold mb-4">
-                        Tendencias de Usuarios
-                    </h2>
-
+                <ChartContainer title="Usuarios por Rol">
                     <ResponsiveContainer width="100%" height={300}>
-                        <BarChart data={usuariosSemana}>
-                            <XAxis dataKey="dia" />
+                        <BarChart data={usuariosPorRol}>
+                            <XAxis dataKey="rol" />
                             <Tooltip />
-                            <Bar dataKey="usuarios" fill="#86efac" radius={[6, 6, 0, 0]} />
+                            <Bar
+                                dataKey="cantidad"
+                                fill="#86efac"
+                                radius={[6, 6, 0, 0]}
+                            />
                         </BarChart>
                     </ResponsiveContainer>
-                </div>
+                </ChartContainer>
 
-                <div className="bg-white p-6 rounded-xl shadow-sm border">
-                    <h2 className="text-lg font-semibold mb-4">
-                        Stock por Estado
-                    </h2>
-
+                <ChartContainer title="Stock por Estado">
                     <ResponsiveContainer width="100%" height={300}>
                         <PieChart>
                             <Pie
@@ -148,37 +182,22 @@ const Dashboard: React.FC = () => {
                             <Tooltip />
                         </PieChart>
                     </ResponsiveContainer>
-
-                    <div className="mt-4 space-y-2">
-                        {stockPorEstado.map((estado, i) => (
-                            <div key={i} className="flex justify-between text-sm">
-                                <span className="flex items-center gap-2">
-                                    <span
-                                        className="w-3 h-3 rounded-full"
-                                        style={{ backgroundColor: COLORS[i] }}
-                                    />
-                                    {estado.name}
-                                </span>
-                                <span>{estado.value}</span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
+                </ChartContainer>
             </div>
         </div>
     );
 };
 
-const Card = ({
-    title,
-    value,
-    icon,
-}: {
+export default Dashboard;
+
+interface CardProps {
     title: string;
-    value: any;
+    value: string | number;
     icon: React.ReactNode;
-}) => (
-    <div className="bg-white p-6 rounded-xl shadow-sm border flex justify-between items-center">
+}
+
+const Card: React.FC<CardProps> = ({ title, value, icon }) => (
+    <div className="bg-white p-6 rounded-xl shadow-sm border flex justify-between items-center hover:shadow-md transition">
         <div>
             <p className="text-sm text-gray-500">{title}</p>
             <p className="text-2xl font-semibold mt-1">{value}</p>
@@ -189,4 +208,17 @@ const Card = ({
     </div>
 );
 
-export default Dashboard;
+interface ChartContainerProps {
+    title: string;
+    children: React.ReactNode;
+}
+
+const ChartContainer: React.FC<ChartContainerProps> = ({
+    title,
+    children,
+}) => (
+    <div className="bg-white p-6 rounded-xl shadow-sm border">
+        <h2 className="text-lg font-semibold mb-4">{title}</h2>
+        {children}
+    </div>
+);

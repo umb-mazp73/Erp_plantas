@@ -1,5 +1,11 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import type { AuthContextType, User } from "../types/auth.types";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import type { AuthContextType, User, Role } from "../types/auth.types";
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -10,15 +16,24 @@ interface Props {
 export const AuthProvider: React.FC<Props> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
     const storedToken = localStorage.getItem("token");
 
     if (storedUser && storedToken) {
-      setUser(JSON.parse(storedUser));
-      setToken(storedToken);
+      try {
+        const parsedUser: User = JSON.parse(storedUser);
+        setUser(parsedUser);
+        setToken(storedToken);
+      } catch (error) {
+        console.error("Error parsing user from localStorage");
+        localStorage.clear();
+      }
     }
+
+    setInitialized(true);
   }, []);
 
   const login = (userData: User, userToken: string) => {
@@ -37,22 +52,36 @@ export const AuthProvider: React.FC<Props> = ({ children }) => {
     localStorage.removeItem("token");
   };
 
+  const hasRole = (role: Role): boolean => {
+    return user?.rol === role;
+  };
+
+  const hasAnyRole = (roles: Role[]): boolean => {
+    return user ? roles.includes(user.rol as Role) : false;
+  };
+
+  const value = useMemo(
+    () => ({
+      user,
+      token,
+      login,
+      logout,
+      hasRole,
+      hasAnyRole,
+      isAuthenticated: !!user,
+      initialized,
+    }),
+    [user, token, initialized]
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        token,
-        login,
-        logout,
-        isAuthenticated: !!user,
-      }}
-    >
-      {children}
+    <AuthContext.Provider value={value}>
+      {initialized && children}
     </AuthContext.Provider>
   );
 };
 
-export const useAuth = () => {
+export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
 
   if (!context) {
